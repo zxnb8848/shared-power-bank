@@ -1,0 +1,68 @@
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 400
+      min-spare: 20
+
+spring:
+  application:
+    name: powerbank-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/powerbank?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true
+    username: root
+    password: ${DB_PASSWORD:root123456}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 3000
+      pool-name: powerbank-pool
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 32
+          max-idle: 16
+          min-idle: 4
+          max-wait: 1000ms
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+powerbank:
+  fee:
+    base-amount: 2.00
+    base-minutes: 30
+    step-amount: 1.50
+    step-minutes: 30
+    max-amount: 20.00
+  order:
+    heartbeat-timeout-minutes: 30
+    stuck-minutes: 120
+    close-grace-minutes: 2
+  geo:
+    key: cab:geo
+    default-radius: 500
+    max-cabinets: 20
+  mock:
+    drop-rate: 0.0
+
+logging:
+  level:
+    com.powerbank: info
+    com.powerbank.mapper: debug
