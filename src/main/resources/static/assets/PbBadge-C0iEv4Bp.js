@@ -1,0 +1,1 @@
+import{o,e as n,t as r,n as p,M as c,ab as l,ac as u}from"./api-BqFE4O2V.js";const i={__name:"PbBadge",props:{type:{type:String,default:"order"},status:{type:String,default:""}},setup(s){const a=s,t=c(()=>(a.type==="coupon"?l:u)[a.status]||{label:a.status||"未知",cls:"badge-gray"});return(e,m)=>(o(),n("span",{class:p(["badge",t.value.cls])},r(t.value.label),3))}};export{i as _};

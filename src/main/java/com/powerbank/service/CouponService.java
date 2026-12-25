@@ -255,6 +255,45 @@ public class CouponService {
     }
 
     /**
+     * 后台新建券活动：coupon.id 没有自增，这里取 max(id)+1；创建后立刻预热 Redis 库存，
+     * 避免第一位领取的用户走冷启动分支。
+     */
+    public Coupon create(String name, BigDecimal discountAmount, int totalStock, int validHours, int validDays) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        Coupon coupon = new Coupon();
+        coupon.setId(couponMapper.selectMaxId() + 1);
+        coupon.setName(name.trim());
+        coupon.setTotalStock(totalStock);
+        coupon.setRemainStock(totalStock);
+        coupon.setDiscountAmount(discountAmount);
+        coupon.setValidHours(validHours);
+        coupon.setStatus(1);
+        coupon.setBeginTime(now);
+        coupon.setEndTime(now.plusDays(validDays));
+        couponMapper.insert(coupon);
+        couponCache.remove(coupon.getId());
+        initStock(coupon);
+        log.info("coupon created, couponId={}, name={}, stock={}", coupon.getId(), coupon.getName(), totalStock);
+        return coupon;
+    }
+
+    /** 后台上架 / 下架券活动：status = 1 上架，0 下架；改完清掉进程内缓存，领取接口立刻生效。 */
+    public Coupon changeStatus(Long couponId, int status) {
+        Coupon coupon = couponMapper.selectById(couponId);
+        if (coupon == null) {
+            throw new BizException(404, "券活动不存在");
+        }
+        coupon.setStatus(status);
+        couponMapper.updateById(coupon);
+        couponCache.remove(couponId);
+        if (status == 1) {
+            initStock(coupon);
+        }
+        log.info("coupon status changed, couponId={}, status={}", couponId, status);
+        return coupon;
+    }
+
+    /**
      * 生产路径：Redis 预扣成功即返回，记录进本地队列批量落库，请求线程不碰数据库。
      * 主键由应用侧预生成，所以能立刻把 recordId 返回给客户端用于下单抵扣。
      */

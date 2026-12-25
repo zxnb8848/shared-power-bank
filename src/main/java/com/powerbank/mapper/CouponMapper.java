@@ -3,9 +3,14 @@ package com.powerbank.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.powerbank.entity.Coupon;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 public interface CouponMapper extends BaseMapper<Coupon> {
+
+    /** 后台新建券活动时取最大 id + 1（coupon.id 没有自增）。 */
+    @Select("select coalesce(max(id), 0) from coupon")
+    long selectMaxId();
 
     @Update("update coupon set remain_stock = remain_stock - 1 where id = #{id} and remain_stock > 0")
     int decreaseStock(@Param("id") Long id);

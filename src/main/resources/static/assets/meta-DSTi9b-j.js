@@ -1,0 +1,1 @@
+import{d as s,b as n}from"./api-BqFE4O2V.js";const d=s("meta",{state:()=>({index:{},loaded:!1}),actions:{async loadIndex(e=!1){if(this.loaded&&!e)return this.index;const i=await n.nearby(5e4,!0),t={};return(i||[]).forEach(a=>{t[a.cabinetNo]=a}),this.index=t,this.loaded=!0,t},name(e){return e?this.index[e]?this.index[e].name:e:"—"}}});export{d as u};

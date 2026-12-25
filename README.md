@@ -2,7 +2,9 @@
 
 一个可本地运行的共享充电宝后端：扫码借出、按小时计费、就近归还到有空槽的柜机，平台定期发放时长券抵扣租金。
 
-技术栈：JDK 17、Spring Boot 3.2.5、MyBatis-Plus 3.5.5、MySQL 8、Redis 7.2、Lua、Spring `@Scheduled`。
+后端技术栈：JDK 17、Spring Boot 3.2.5、MyBatis-Plus 3.5.5、MySQL 8、Redis 7.2、Lua、Spring `@Scheduled`。
+
+前端技术栈：Vue 3.5（`<script setup>` SFC）、Vue Router 4（hash 路由）、Pinia 3（状态管理）、Axios（统一请求封装与拦截器）、Element Plus 2（弹窗 / 抽屉 / 表格 / 表单 / 消息提示）、ECharts 5（按需引入的饼图与柱状图）、Vite 7（多页构建，产物直接输出到 Spring Boot 静态目录）。
 
 ## 一、快速开始
 
@@ -11,10 +13,22 @@ docker compose up -d
 mvn spring-boot:run
 ```
 
-启动后打开 <http://localhost:8080> 使用内置联调台，也可以直接调接口：
+启动后打开 <http://localhost:8080> 使用用户端 H5（运营后台 <http://localhost:8080/admin.html>，原联调台 <http://localhost:8080/debug.html>），也可以直接调接口：
 
 ```bash
 curl "http://localhost:8080/api/cabinet/nearby?lng=116.4612&lat=39.9085&radius=800"
+```
+
+**一键启动前端（Vue 开发服务器，改代码热更新）**
+
+Windows 下直接双击项目根目录的 `start.bat`：脚本会检查 8080 后端（没起就用 `mvn -o spring-boot:run` 新开窗口拉起），然后在 `frontend/` 启动 Vite 开发服务器并自动打开浏览器 <http://localhost:5173/>（后台为 <http://localhost:5173/admin.html>，`/api` 自动代理到 8080）。前提是本机 MySQL、Redis 已启动。
+
+也可以手动执行：
+
+```bash
+cd frontend
+npm install     # 首次
+npm start       # = vite --open，启动并打开浏览器
 ```
 
 MySQL 首次启动会自动执行 `sql/schema.sql`，建 7 张表并灌入 10 台柜机、100 个充电宝（每柜 10 个在柜、2 个空槽）、1 个券活动。
@@ -37,6 +51,30 @@ powerbank-server
 │   ├── c4-claim-*.jtl            四档 × 3 轮原始结果（每轮 3000 请求，共 12 个文件）
 │   ├── smoke.jtl                 冒烟结果（1000 请求）
 │   └── jm-c4.log                 12 轮运行的 JMeter 日志
+├── frontend                       前端工程（Vue 3 + Vite 多页）
+│   ├── package.json               依赖与 dev / build / preview 脚本
+│   ├── vite.config.js             多页入口 index / admin，outDir 指向 ../src/main/resources/static
+│   ├── index.html                 用户端 H5 入口
+│   ├── admin.html                 运营后台入口
+│   ├── public/                    debug.html、favicon.svg（构建时原样拷入产物）
+│   └── src
+│       ├── shared                 共享层
+│       │   ├── http.js            Axios 实例 + 拦截器（统一拆包 ApiResult）
+│       │   ├── api.js             全部后端接口方法
+│       │   ├── format.js          时间 / 金额 / 距离 / 费用计算等工具
+│       │   ├── constants.js       状态字典、计费参数、导航配置
+│       │   ├── icons.js           SVG 图标路径表
+│       │   ├── styles/base.css    白底蓝字基础样式 + Element Plus 主题变量覆盖
+│       │   ├── stores/meta.js     Pinia：柜机索引
+│       │   └── components/        PbIcon / PbEmpty / PbBadge / PbTimeline / PbSheet / EChart
+│       ├── user                   用户端：main.js / router.js / App.vue / user.css
+│       │   ├── stores/            useUserStore（uid / 收藏 / 进行中订单）、useUiStore
+│       │   └── views/             Home / Cabinet / Orders / Return / Coupons / Me
+│       └── admin                  运营后台：main.js / router.js / App.vue / admin.css
+│           ├── stores/admin.js    KPI / 运维动作 / 操作日志 / 刷新信号
+│           └── views/             Overview / Cabinets / Orders / Coupons / Reconcile / Mock
+├── frontend-plain-backup/         原生手写版（白底蓝字）完整静态文件备份，仅作对照
+├── frontend-fancy-backup/         第一版（深色渐变）静态文件备份，仅作对照
 └── src/main
     ├── java/com/powerbank
     │   ├── common        统一返回、异常、状态常量
@@ -51,10 +89,79 @@ powerbank-server
     └── resources
         ├── application.yml
         ├── lua           6 个原子脚本
-        └── static        联调台
+        └── static        前端构建产物（npm run build 生成，勿手改）
+            ├── index.html / admin.html / debug.html / favicon.svg
+            └── assets/   带 hash 的 js / css
 ```
 
+`frontend-plain-backup/` 与 `frontend-fancy-backup/` 仅作备份、不参与运行；当前线上前端为 `frontend/` 工程构建出的 Vue 3 版本，`static/` 中的文件均由 `npm run build` 生成。
+
 压测数据怎么读见 `jmeter/` 下的数据说明（`压测数据说明.md`），摘要表格见本文 §七。
+
+### 前端页面
+
+前端为 **Vue 3 工程**（源码在 `frontend/`），用 Vite 构建为多页静态资源后由 Spring Boot 直接托管，无外部 CDN 依赖。界面统一为白底蓝字（主色 `#2563eb`）：不用阴影、渐变、毛玻璃和复杂动画，只用细边框、圆角卡片和色块标签区分层级。
+
+| 技术 | 版本 | 用在哪里 |
+|---|---|---|
+| Vue 3 | 3.5 | 全部页面为 `<script setup>` 单文件组件（`ref / computed / watch / onMounted`），无 Options API |
+| Vue Router 4 | 4.6 | 用户端与后台各一套 hash 路由；子页顶栏、返回按钮、滚动回顶由路由 `meta` 驱动 |
+| Pinia 3 | 3.0 | `useUserStore`（用户身份 / 收藏 / 进行中订单）、`useUiStore`、`useAdminStore`（KPI / 运维动作 / 操作日志）、`useMetaStore`（柜机索引） |
+| Axios | 1.x | 统一实例 + 响应拦截器：拆包 `{code,message,data}`，`code !== 0` 抛 `ApiError`，页面只写 `try/catch` |
+| Element Plus | 2.x | `el-dialog`（底部抽屉 / 表单弹窗）、`el-drawer`（柜机详情）、`el-table`（订单查询）、`el-select / el-input / el-button`、`ElMessage`、`ElMessageBox.confirm`；主色通过 CSS 变量覆盖为 `#2563eb` |
+| ECharts 5 | 5.6 | 按需引入 `PieChart / BarChart / CanvasRenderer` 等，封装 `EChart.vue` 并用 `ResizeObserver` 自适应 |
+| Vite 7 | 7.3 | `@vitejs/plugin-vue`，多页入口 `index.html` + `admin.html`，`outDir` 直接输出到 `src/main/resources/static`，dev 代理 `/api → localhost:8080` |
+
+**前端工程命令**
+
+```bash
+cd frontend
+npm install            # 首次安装依赖（约 99 个包）
+npm run dev            # 开发模式：http://localhost:5173/index.html、/admin.html（/api 代理到 8080）
+npm start              # 开发模式并自动打开浏览器（= vite --open）
+npm run build          # 生产构建，产物输出到 ../src/main/resources/static
+```
+
+> 日常开发用 `start.bat` / `npm start` 即可：页面由 Vite 在 5173 提供，改 `.vue` 立即热更新，接口经代理打到 8080 后端；`npm run build` 只在需要「后端 8080 直接托管前端」或打包交付时执行。
+
+> 用 `mvn spring-boot:run` 运行时，构建后还需把 `src/main/resources/static` 同步到 `target/classes/static`（或执行 `mvn resources:resources` / 重启）；`mvn package` 会自动打进 jar。
+
+**入口**
+
+| 入口 | 地址 | 说明 |
+|---|---|---|
+| 用户端 H5 | `/`（即 `/index.html`） | 移动端优先（最大 460px 居中），也可在桌面浏览器打开 |
+| 运营后台 | `/admin.html` | 桌面端布局，窄屏自动折叠为顶部导航 |
+| 接口联调台 | `/debug.html` | 原 `index.html` 联调面板，保留全部原始接口调试能力 |
+
+**用户端路由（Vue Router · hash）**
+
+| 路由 | 页面 | 主要能力 |
+|---|---|---|
+| `#/home` | 附近柜机 | 定位条、关键字搜索（柜机名称 / 编号）、半径筛选（300m / 500m / 800m / 1.5km）、收藏（`☆ 收藏`，存本地 `pb.favs`，收藏的柜机排在列表最前）、列表与示意地图切换、可借 / 可还标签、槽位占用条 |
+| `#/cabinet/{cabinetNo}` | 柜机详情 | 12 槽位可视化选槽、可用时长券选择（不选 / 指定券）、计费规则、确认借出与成功回执 |
+| `#/orders` | 我的订单 | 全部 / 进行中 / 已完成 / 已关闭筛选，进行中订单实时计时与预估费用，订单详情时间线与费用明细 |
+| `#/return` | 归还充电宝 | 三步流程：选柜机（已满置灰）→ 展示分配的槽位票据 → 模拟柜机回调结单；回调被故障注入丢弃时展示兜底指引 |
+| `#/coupons` | 领券中心 | 活动券库存进度、立即领取、我的券（可使用 / 锁定 / 已使用 / 已过期）与用券规则 |
+| `#/me` | 我的 | 用户身份切换（本地存储 `pb.uid`，默认 `2001`）、订单 / 券统计、**累计节省卡片**（已完成订单中使用时长券抵扣的金额合计）、帮助中心（6 条常见问题）、计费规则、运营后台与联调台入口 |
+
+**运营后台路由（Vue Router · hash）**
+
+| 路由 | 页面 | 主要能力 |
+|---|---|---|
+| `#/overview` | 数据总览 | 4 个 KPI、订单状态环形图（ECharts）、券状态柱状图（ECharts）、对账概览、快捷操作（超时关单 / 对账 / 重建缓存 / 过期券清理） |
+| `#/cabinets` | 柜机监控 | 10 台柜机槽位缩略图、在线状态、搜索与筛选；点击打开抽屉查看槽位明细，可上报心跳 / 全量快照 |
+| `#/orders` | 订单查询 | 用户 ID（可留空表示全部用户，支持 1001 / 2001 / 3001 / 4001 预设）、关键字（订单号 / 柜机编号 / 充电宝 ID）、状态筛选组合查询，`el-table` 列表 + 订单详情弹层 |
+| `#/coupons` | 优惠券管理 | 领取统计、券库存与活动时间、**新建券活动**（名称 / 面额 / 库存 / 有效时长 / 活动天数）、**上架 / 下架活动**（`ElMessageBox` 确认）、复位库存、过期券清理 |
+| `#/reconcile` | 兜底对账 | 卡单 / 对账 KPI、超时关单 / 快照对账 / 重建缓存三个动作、结果 JSON 与本次会话操作日志 |
+| `#/mock` | 柜机模拟 | 单槽上报、心跳、全量快照、还宝回调模拟，并展示接口返回 |
+
+**约定与说明**
+
+- 页面通过 `src/shared/api.js`（基于 Axios）统一请求后端：由 8080 端口托管时走同源；`npm run dev` 时由 Vite 代理 `/api` 到 `http://localhost:8080`；从 IDE 预览（如 63342）或 `file://` 打开时自动指向 `http://localhost:8080`，依赖后端已有的 CORS 配置。
+- 后端未接入登录，用户身份保存在浏览器 `localStorage` 的 `pb.uid`（默认 `2001`），右上角头像可随时切换；切换后订单、优惠券按新用户重新加载。收藏的柜机保存在 `localStorage` 的 `pb.favs`（仅本机有效）。
+- 前端费用预估与后端 `FeeCalculator` 同一口径（前 30 分钟 2 元，之后每 30 分钟 +1.5 元，封顶 20 元），最终金额以后端结单结果为准。
+- 样式分三层：`src/shared/styles/base.css`（变量、通用组件、Element Plus 主题覆盖）→ `src/user/user.css`（用户端）→ `src/admin/admin.css`（后台）；改颜色只动 `base.css` 顶部的 CSS 变量即可。
 
 ## 三、三个核心模块
 
@@ -96,6 +203,7 @@ powerbank-server
 | POST | `/api/coupon/claim-async` | 领券（Redis 预扣 + 异步批量落库），生产口径 |
 | POST | `/api/coupon/claim-naive` | 领券（直连 DB，仅压测对照组） |
 | POST | `/api/coupon/claim-lock` | 领券（Redis 分布式锁，仅压测对照组） |
+| GET | `/api/coupon/list` | 领券中心的活动列表（含剩余库存） |
 | GET | `/api/coupon/mine?userId=` | 我的券 |
 | GET | `/api/cabinet/nearby?lng=&lat=&radius=` | 附近有余宝的柜机 |
 | GET | `/api/cabinet/{cabinetNo}` | 柜机槽位详情 |
@@ -107,6 +215,9 @@ powerbank-server
 | POST | `/api/mock/cabinet/{no}/snapshot` | 模拟柜机上报全量快照 |
 | POST | `/api/mock/cabinet/return-callback` | 模拟柜机还宝回调，body `{orderNo, cabinetNo, slotNo, baoId}` |
 | GET | `/api/admin/stats` | 订单、券、卡单、对账统计 |
+| GET | `/api/admin/orders?userId=&status=&keyword=&limit=` | 后台订单查询：`userId` 可空（空为全部用户）；`status` 取 `ACTIVE`（租借中 + 待归还确认）或 `RENTING / WAIT_RETURN / FINISHED / CLOSED`；`keyword` 匹配订单号、借出 / 归还柜机编号，纯数字时同时匹配充电宝 ID；`limit` 默认 50、最大 200，按 ID 倒序 |
+| POST | `/api/admin/coupon/create` | 新建券活动并立即上架，body `{name, discountAmount, totalStock, validHours, validDays}`（面额 0.01–20 元、库存 1–100000、有效时长 1–2160 小时、活动天数 1–365 天），创建后预热 Redis 库存 |
+| POST | `/api/admin/coupon/status?couponId=&status=` | 券活动上架（`1`）/ 下架（`0`）；下架后不可再领取，已领取的券不受影响；上架时重新预热 Redis 库存 |
 | POST | `/api/admin/close-orders` | 手动触发超时关单 |
 | POST | `/api/admin/reconcile` | 手动触发对账 |
 | POST | `/api/admin/coupon/reset?couponId=&stock=` | 压测复位：清记录、重置库存、预热 Redis |
@@ -260,4 +371,14 @@ SELECT status, COUNT(*) FROM rent_order GROUP BY status;
 修复：`rebuildCache()` 追加查在柜宝 → 按柜机分组 → `SlotCacheService.rebuild()` 写 Hash。修复后返回 `{"cabinets":10,"slots":96}`，10 个柜机全部可借。
 
 **这个缺陷很典型：名为「重建缓存」的接口只重建了一半。** 面试可以讲——缓存重建必须覆盖所有依赖方，否则它给人的安全感比没有更危险。
+
+### 前端端到端（无头 Chrome 实测，Vue 3 版）
+
+| 范围 | 覆盖内容 | 结果 |
+|---|---|---|
+| 用户端（390×844 移动视口） | 首页渲染、关键字搜索（命中 / 无结果空态 / 清空）、收藏与取消收藏并置顶、柜机详情选槽借出（Element Plus 底部抽屉回执）、订单页进行中订单与详情弹层、归还选柜 → 槽位票据 → 模拟入柜回调结单、切换用户 4001 领券并进入「我的券」、我的页统计与累计节省、帮助中心弹窗、订单状态筛选 | 18 / 18 通过，无 JS 报错 |
+| 运营后台（1280×900 桌面视口） | 总览 KPI + 两张 ECharts 图表（`canvas=2`，环形图中心标题正常）、柜机监控 10 台与 `el-drawer` 槽位明细、订单多条件查询（`el-table` 全部 / 关键字 `C005` / 用户 2001 预设 / 无匹配空态）、新建券活动、下架与重新上架（`ElMessageBox` 确认）、对账页、模拟心跳返回 | 13 / 13 通过，无 JS 报错 |
+| 新接口 `curl` 校验 | `/api/admin/orders`（无条件 / `status=ACTIVE` / 非法 status / 关键字 / 空结果）、`/api/admin/coupon/create`（面额 0、库存 0、空名称、正常创建）、`/api/admin/coupon/status`（非法 status、券不存在、下架后领取被拒、重新上架） | 全部符合预期 |
+
+迁移到 Vue 3 过程中修掉的前端问题：`EChart.vue` 按需引入时漏注册 `TitleComponent`，导致环形图中心的「订单总数」不显示；`Cabinet.vue` 借出按钮漏写 `id="btnBorrow"`，端到端脚本定位失败（已补上）；`el-dialog` 底部抽屉需要同时给 `class="pb-sheet"` 与 `modal-class="overlay-sheet"` 才能把默认居中弹窗改成贴底样式。
 

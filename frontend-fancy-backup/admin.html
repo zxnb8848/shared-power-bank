@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="满电 · 共享充电宝运营后台：数据总览、柜机监控、订单查询、优惠券管理、兜底对账与柜机模拟">
+    <title>满电 · 运营后台</title>
+    <link rel="stylesheet" href="assets/base.css">
+    <link rel="stylesheet" href="assets/admin.css">
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+</head>
+<body class="admin-body">
+<div class="admin-shell">
+    <aside class="sidebar">
+        <a class="side-brand" href="#overview">
+            <span class="side-logo" data-icon="bolt" data-size="20"></span>
+            <span><b>满电运营后台</b><small>POWERBANK CONSOLE</small></span>
+        </a>
+        <nav class="side-nav" id="sideNav" aria-label="后台导航">
+            <a href="#overview" data-nav="overview"><span data-icon="chart"></span>数据总览</a>
+            <a href="#cabinets" data-nav="cabinets"><span data-icon="cabinet"></span>柜机监控</a>
+            <a href="#orders" data-nav="orders"><span data-icon="orders"></span>订单查询</a>
+            <a href="#coupons" data-nav="coupons"><span data-icon="ticket"></span>优惠券管理</a>
+            <a href="#reconcile" data-nav="reconcile"><span data-icon="shield"></span>兜底对账</a>
+            <a href="#mock" data-nav="mock"><span data-icon="plug"></span>柜机模拟</a>
+        </nav>
+        <div class="side-foot">
+            <a class="side-link" href="index.html"><span data-icon="user" data-size="15"></span>用户端 H5</a>
+            <a class="side-link" href="debug.html"><span data-icon="tool" data-size="15"></span>联调台</a>
+            <p>Spring Boot 3.2.5 · MySQL 8<br>Redis 7.2 · Lua</p>
+        </div>
+    </aside>
+
+    <div class="main">
+        <header class="admin-top">
+            <div>
+                <h1 id="pageTitle">数据总览</h1>
+                <p id="pageSub"></p>
+            </div>
+            <div class="top-actions">
+                <span class="updated" id="lastUpdated"></span>
+                <button class="btn btn-outline btn-sm" id="btnRefresh" type="button"><span data-icon="refresh" data-size="15"></span>刷新</button>
+            </div>
+        </header>
+        <main class="content" id="content"></main>
+    </div>
+</div>
+
+<script src="assets/api.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
