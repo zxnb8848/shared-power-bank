@@ -19,9 +19,16 @@ mvn spring-boot:run
 curl "http://localhost:8080/api/cabinet/nearby?lng=116.4612&lat=39.9085&radius=800"
 ```
 
-**一键启动前端（Vue 开发服务器，改代码热更新）**
+**一键启动（Windows：双击 `powerbank.exe`）**
 
-Windows 下直接双击项目根目录的 `start.bat`：脚本会检查 8080 后端（没起就用 `mvn -o spring-boot:run` 新开窗口拉起），然后在 `frontend/` 启动 Vite 开发服务器并自动打开浏览器 <http://localhost:5173/>（后台为 <http://localhost:5173/admin.html>，`/api` 自动代理到 8080）。前提是本机 MySQL、Redis 已启动。
+项目根目录的 `powerbank.exe` 是一个无控制台窗口的启动器（用法类似 `nginx.exe`），双击后依次：
+
+1. 检查本机 MySQL（3306）和 Redis（6379），未启动会弹窗提醒；
+2. 检查后端 8080，未启动则后台执行 `mvn -o spring-boot:run`（日志写 `logs/backend.log`）；
+3. 检查前端 5173（Vite 开发服务器），未启动则后台执行 `npm run dev`，首次会自动 `npm install`（日志写 `logs/frontend.log`）；
+4. 端口就绪后自动用默认浏览器打开 <http://localhost:5173/>（后台为 <http://localhost:5173/admin.html>，`/api` 自动代理到 8080）。
+
+已运行的服务会自动跳过，可重复双击；运行日志与启动记录都在 `logs/` 目录（`launcher.log` / `backend.log` / `frontend.log`）。启动器源码见 `launcher/powerbank.c`。
 
 也可以手动执行：
 
@@ -41,6 +48,8 @@ MySQL 首次启动会自动执行 `sql/schema.sql`，建 7 张表并灌入 10 �
 powerbank-server
 ├── pom.xml
 ├── docker-compose.yml
+├── powerbank.exe                  一键启动器（双击运行，无控制台窗口）
+├── launcher/powerbank.c           启动器源码（Windows gcc 编译，见文件头注释）
 ├── sql/schema.sql
 ├── bench                         自研压测器（JDK 单文件，java 直接运行）
 │   ├── CouponBench.java          券四档入口对比：分位数 / TPS / 成功失败计数
@@ -118,7 +127,7 @@ npm start              # 开发模式并自动打开浏览器（= vite --open）
 npm run build          # 生产构建，产物输出到 ../src/main/resources/static
 ```
 
-> 日常开发用 `start.bat` / `npm start` 即可：页面由 Vite 在 5173 提供，改 `.vue` 立即热更新，接口经代理打到 8080 后端；`npm run build` 只在需要「后端 8080 直接托管前端」或打包交付时执行。
+> 日常开发直接双击 `powerbank.exe`（或 `npm start`）即可：页面由 Vite 在 5173 提供，改 `.vue` 立即热更新，接口经代理打到 8080 后端；`npm run build` 只在需要「后端 8080 直接托管前端」或打包交付时执行。运行期间产生的 `logs/` 目录不提交到仓库。
 
 > 用 `mvn spring-boot:run` 运行时，构建后还需把 `src/main/resources/static` 同步到 `target/classes/static`（或执行 `mvn resources:resources` / 重启）；`mvn package` 会自动打进 jar。
 

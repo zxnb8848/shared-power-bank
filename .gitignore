@@ -10,3 +10,4 @@ frontend/dist/
 *.local
 jmeter/result.jtl
 jmeter/run-claim-*.jtl
+logs/
