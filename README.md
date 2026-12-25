@@ -356,37 +356,3 @@ SELECT status, COUNT(*) FROM rent_order GROUP BY status;
 | **故障注入 + 对账** | `drop-rate=0.3` 跑 30 单 | 3 单回调丢失停在 `WAIT_RETURN`；对账后 `reconcileAuto=3`，`waitReturn` 归零，`manual=0` |
 | 404 处理 | 请求不存在的路径 | 返回 `code=404` 与路径，不再被兜底成 500 |
 
-### 测试中修掉的两个真实缺陷
-
-**1. 券缓存重建的并发竞态（会导致超发）**
-
-原实现里 `claim()` 发现 Redis 库存键不存在时，直接在请求路径上调 `initStock()`：`SET stock=100` 后 `DEL users` 再回填。并发下多个线程会同时执行，把**已经扣减的库存重置回 100**，并把刚加入已领集合的用户抹掉。实测表现为「DB 有 100 条记录、Redis 只有 99 个用户」。
-
-修复：`initStock()` 加 Redis 锁（`SET NX EX 10`）+ 双重检查，并改为**先建临时键再 `RENAME` 原子换入**（先换 users、后换 stock），彻底消除「重置库存」和「抹掉已领用户」两个窗口；重建超时未完成时返回 503，不再落库。
-
-**2. 丢包时连设备状态一起丢了（对账永远发现不了）**
-
-原实现里故障注入命中时直接 `return`，既不写订单也不写快照，于是对账时 `latestSnapshot` 为空、整台柜机被跳过，`autoHandled` 恒为 0。
-
-修复：丢包时仍以柜机身份上报该槽位快照（`reportSlot`）——设备本来就知道宝插回去了，丢的是发给平台的那条 HTTP 回调，这样对账才有「设备说在柜、平台说在借」的差异可对。
-
-**3. 连接池 20 在 300 并发下打满，请求被兜底成 500**
-
-压测时出现 `CannotGetJdbcConnectionException: request timed out after 3001ms`，被 `GlobalExceptionHandler` 兜成 500。20 个连接扛 300 并发，短事务接口排队直接超时。
-
-修复方向不是加兜底，而是两件事：把请求路径上的数据库往返降到 0（异步落库），以及按并发量配池子（本例 100）。**这条比性能数字更有价值——它是压测压出来的容量问题，不是代码 bug。**
-
-**4. 每轮压测首屏被 `initStock` 拖高 P99**
-
-复位时清掉了 Redis 库存键，前几个请求走冷启动分支，`awaitStock` 最多睡 100ms，把 Redis 路径的 P99 抬到 145ms，看起来像「加 Redis 更慢」。修复：复位后立刻预热，让测量只反映稳态。**测量口径的 bug 比业务 bug 更容易骗自己。**
-
-**5. `/api/admin/cache/rebuild` 只重建了一半缓存（会导致整机借出全部 409）**
-
-原实现只调 `cabinetGeoService.rebuildAll()` 重建地理索引，**没有重建槽位缓存 `cab:slots:{cabinetNo}`**。平时靠借还操作逐步写入，看不出问题；一旦 Redis 重启（本机无持久化），除最近操作过的柜机之外，所有借出都会在 Lua 占槽阶段失败并返回 409。
-
-实测表现：占槽压测第一轮除 C001 外全部 409，`HKEYS cab:slots:C005` 为空。
-
-修复：`rebuildCache()` 追加查在柜宝 → 按柜机分组 → `SlotCacheService.rebuild()` 写 Hash。修复后返回 `{"cabinets":10,"slots":96}`，10 个柜机全部可借。
-
-**这个缺陷很典型：名为「重建缓存」的接口只重建了一半。** 缓存重建必须覆盖所有依赖方，否则它给人的安全感比没有更危险。
-
