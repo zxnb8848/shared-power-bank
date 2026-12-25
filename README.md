@@ -73,8 +73,6 @@ powerbank-server
 │       └── admin                  运营后台：main.js / router.js / App.vue / admin.css
 │           ├── stores/admin.js    KPI / 运维动作 / 操作日志 / 刷新信号
 │           └── views/             Overview / Cabinets / Orders / Coupons / Reconcile / Mock
-├── frontend-plain-backup/         原生手写版（白底蓝字）完整静态文件备份，仅作对照
-├── frontend-fancy-backup/         第一版（深色渐变）静态文件备份，仅作对照
 └── src/main
     ├── java/com/powerbank
     │   ├── common        统一返回、异常、状态常量
@@ -93,8 +91,6 @@ powerbank-server
             ├── index.html / admin.html / debug.html / favicon.svg
             └── assets/   带 hash 的 js / css
 ```
-
-`frontend-plain-backup/` 与 `frontend-fancy-backup/` 仅作备份、不参与运行；当前线上前端为 `frontend/` 工程构建出的 Vue 3 版本，`static/` 中的文件均由 `npm run build` 生成。
 
 压测数据怎么读见 `jmeter/` 下的数据说明（`压测数据说明.md`），摘要表格见本文 §七。
 
@@ -371,14 +367,4 @@ SELECT status, COUNT(*) FROM rent_order GROUP BY status;
 修复：`rebuildCache()` 追加查在柜宝 → 按柜机分组 → `SlotCacheService.rebuild()` 写 Hash。修复后返回 `{"cabinets":10,"slots":96}`，10 个柜机全部可借。
 
 **这个缺陷很典型：名为「重建缓存」的接口只重建了一半。** 面试可以讲——缓存重建必须覆盖所有依赖方，否则它给人的安全感比没有更危险。
-
-### 前端端到端（无头 Chrome 实测，Vue 3 版）
-
-| 范围 | 覆盖内容 | 结果 |
-|---|---|---|
-| 用户端（390×844 移动视口） | 首页渲染、关键字搜索（命中 / 无结果空态 / 清空）、收藏与取消收藏并置顶、柜机详情选槽借出（Element Plus 底部抽屉回执）、订单页进行中订单与详情弹层、归还选柜 → 槽位票据 → 模拟入柜回调结单、切换用户 4001 领券并进入「我的券」、我的页统计与累计节省、帮助中心弹窗、订单状态筛选 | 18 / 18 通过，无 JS 报错 |
-| 运营后台（1280×900 桌面视口） | 总览 KPI + 两张 ECharts 图表（`canvas=2`，环形图中心标题正常）、柜机监控 10 台与 `el-drawer` 槽位明细、订单多条件查询（`el-table` 全部 / 关键字 `C005` / 用户 2001 预设 / 无匹配空态）、新建券活动、下架与重新上架（`ElMessageBox` 确认）、对账页、模拟心跳返回 | 13 / 13 通过，无 JS 报错 |
-| 新接口 `curl` 校验 | `/api/admin/orders`（无条件 / `status=ACTIVE` / 非法 status / 关键字 / 空结果）、`/api/admin/coupon/create`（面额 0、库存 0、空名称、正常创建）、`/api/admin/coupon/status`（非法 status、券不存在、下架后领取被拒、重新上架） | 全部符合预期 |
-
-迁移到 Vue 3 过程中修掉的前端问题：`EChart.vue` 按需引入时漏注册 `TitleComponent`，导致环形图中心的「订单总数」不显示；`Cabinet.vue` 借出按钮漏写 `id="btnBorrow"`，端到端脚本定位失败（已补上）；`el-dialog` 底部抽屉需要同时给 `class="pb-sheet"` 与 `modal-class="overlay-sheet"` 才能把默认居中弹窗改成贴底样式。
 
