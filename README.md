@@ -388,5 +388,5 @@ SELECT status, COUNT(*) FROM rent_order GROUP BY status;
 
 修复：`rebuildCache()` 追加查在柜宝 → 按柜机分组 → `SlotCacheService.rebuild()` 写 Hash。修复后返回 `{"cabinets":10,"slots":96}`，10 个柜机全部可借。
 
-**这个缺陷很典型：名为「重建缓存」的接口只重建了一半。** 面试可以讲——缓存重建必须覆盖所有依赖方，否则它给人的安全感比没有更危险。
+**这个缺陷很典型：名为「重建缓存」的接口只重建了一半。** 缓存重建必须覆盖所有依赖方，否则它给人的安全感比没有更危险。
 
