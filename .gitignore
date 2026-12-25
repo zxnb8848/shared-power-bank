@@ -10,4 +10,8 @@ frontend/dist/
 *.local
 jmeter/result.jtl
 jmeter/run-claim-*.jtl
-logs/
+/logs/
+deploy/nginx/logs/*
+!deploy/nginx/logs/.gitkeep
+deploy/nginx/temp/*
+!deploy/nginx/temp/.gitkeep

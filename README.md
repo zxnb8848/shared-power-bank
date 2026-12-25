@@ -42,6 +42,18 @@ MySQL 首次启动会自动执行 `sql/schema.sql`，建 7 张表并灌入 10 �
 
 如果本机已有 MySQL 和 Redis，改 `src/main/resources/application.yml` 里的连接信息，再手动执行一次 `sql/schema.sql` 即可。
 
+**nginx 部署（前后端分离形态）**
+
+不想用 Vite 开发服务器时，可以让 nginx 托管 Vue 构建产物，并把 `/api` 反向代理到 8080 后端——运行时只需要 nginx + 后端，不需要 Node 进程。
+
+`deploy/nginx/` 是一个可直接使用的 nginx 目录（自带 Windows 版 `nginx.exe`、`conf/nginx.conf`、`logs/`、`temp/`）：
+
+1. 启动后端（`mvn spring-boot:run`，或先双击 `powerbank.exe` 起好后端后关掉 5173 亦可）；
+2. 进入 `deploy/nginx/` 双击 `nginx.exe`（等价于 `nginx -p deploy/nginx -c conf/nginx.conf`）；
+3. 打开 <http://localhost/>（运营后台 <http://localhost/admin.html>，联调台 <http://localhost/debug.html>）。
+
+配置要点：`root` 指向 `src/main/resources/static`（`npm run build` 产物，带 hash 的 `assets/` 长缓存 + gzip），`location /api/` 反代 `http://127.0.0.1:8080`（同源无跨域），`listen 80`。停止在 `deploy/nginx/` 下执行 `nginx.exe -s quit`。改了前端代码需重新 `npm run build`。
+
 ## 二、目录结构
 
 ```
@@ -50,6 +62,7 @@ powerbank-server
 ├── docker-compose.yml
 ├── powerbank.exe                  一键启动器（双击运行，无控制台窗口）
 ├── launcher/powerbank.c           启动器源码（Windows gcc 编译，见文件头注释）
+├── deploy/nginx                   nginx 部署目录（自带 nginx.exe，conf/nginx.conf 托管前端并反代 /api）
 ├── sql/schema.sql
 ├── bench                         自研压测器（JDK 单文件，java 直接运行）
 │   ├── CouponBench.java          券四档入口对比：分位数 / TPS / 成功失败计数
